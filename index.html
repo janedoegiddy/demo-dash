@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NovaVoice | Autonomous Sales Engine</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <style>
+        :root {
+            --bg-dark: #050b14;
+            --bg-panel: #0a1122;
+            --bg-panel-light: #131c33;
+            --primary: #00f2ff; /* Electric Cyan */
+            --primary-dim: rgba(0, 242, 255, 0.1);
+            --secondary: #4d7cff;
+            --success: #00ff9d;
+            --warning: #ffb800;
+            --danger: #ff3e3e;
+            --text-main: #ffffff;
+            --text-muted: #8b9bb4;
+            --border: #1f2d4d;
+            --font-main: 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            scrollbar-width: thin;
+            scrollbar-color: var(--border) var(--bg-dark);
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: var(--font-main);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+        }
+
+        /* --- UTILITIES --- */
+        .glow-text { text-shadow: 0 0 10px var(--primary-dim); }
+        .text-success { color: var(--success); }
+        .text-warning { color: var(--warning); }
+        .text-danger { color: var(--danger); }
+        .text-cyan { color: var(--primary); }
+        .mono { font-family: var(--font-mono); }
+        .flex { display: flex; }
+        .flex-col { flex-direction: column; }
+        .items-center { align-items: center; }
+        .justify-between { justify-content: space-between; }
+        .gap-2 { gap: 0.5rem; }
+        .gap-4 { gap: 1rem; }
+
+        /* --- SIDEBAR --- */
+        .sidebar {
+            width: 260px;
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem;
+            z-index: 10;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-main);
+            margin-bottom: 2.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .logo i { color: var(--primary); }
+
+        .nav-item {
+            display: flex;
+            align-items: center;
+            padding: 0.75rem 1rem;
+            color: var(--text-muted);
+            text-decoration: none;
+            border-radius: 8px;
+            margin-bottom: 0.5rem;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+
+        .nav-item:hover, .nav-item.active {
+            background: var(--primary-dim);
+            color: var(--primary);
+            border-left: 3px solid var(--primary);
+        }
+
+        .nav-item i { margin-right: 12px; width: 20px; text-align: center; }
+
+        .system-status {
+            margin-top: auto;
+            padding: 1rem;
+            background: var(--bg-panel-light);
+            border-radius: 12px;
+            border: 1px solid var(--border);
+        }
+
+        .status-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.8rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .status-indicator {
+            height: 6px;
+            background: #2d3b55;
+            border-radius: 3px;
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .status-bar {
+            height: 100%;
+            background: var(--success);
+            width: 100%;
+            animation: pulse-width 3s infinite;
+        }
+
+        /* --- MAIN CONTENT --- */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Background Grid Effect */
+        .main-content::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-image: 
+                linear-gradient(var(--border) 1px, transparent 1px),
+                linear-gradient(90deg, var(--border) 1px, transparent 1px);
+            background-size: 40px 40px;
+            opacity: 0.05;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        /* --- HEADER --- */
+        header {
+            height: 70px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 2rem;
+            background: rgba(5, 11, 20, 0.8);
+            backdrop-filter: blur(10px);
+            z-index: 5;
+        }
+
+        .campaign-selector {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: var(--bg-panel);
+            padding: 0.5rem 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .live-badge {
+            background: rgba(0, 255, 157, 0.1);
+            color: var(--success);
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .pulse-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--success);
+            border-radius: 50%;
+            box-shadow: 0 0 0 0 rgba(0, 255, 157, 0.7);
+            animation: pulse-green 2s infinite;
+        }
+
+        /* --- DASHBOARD GRID --- */
+        .dashboard-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 300px 1fr 350px;
+            gap: 1.5rem;
+            padding: 1.5rem;
+            overflow-y: auto;
+            position: relative;
+            z-index: 1;
+        }
+
+        .panel {
+            background: rgba(10, 17, 34, 0.7);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            backdrop-filter: blur(10px);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .panel-header {
+            padding: 1rem 1.25rem;
+            border-bottom: 1px solid var(--border);
+            font-weight: 600;
+            font-size: 0.9rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(19, 28, 51, 0.5);
+        }
+
+        /* --- LEFT COLUMN: CAMPAIGN & COMPLIANCE --- */
+        .compliance-card {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border);
+            text-align: center;
+        }
+
+        .shield-icon {
+            font-size: 3rem;
+            color: var(--success);
+            margin-bottom: 1rem;
+            filter: drop-shadow(0 0 15px rgba(0, 255, 157, 0.3));
+        }
+
+        .compliance-list {
+            list-style: none;
+            padding: 0;
+            margin: 1rem 0 0 0;
+            text-align: left;
+        }
+
+        .compliance-list li {
+            padding: 0.75rem 0;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: var(--text-muted);
+        }
+
+        .compliance-list li i { color: var(--success); }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            padding: 1.25rem;
+        }
+
+        .mini-stat {
+            background: var(--bg-panel-light);
+            padding: 1rem;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+        }
+
+        .mini-stat-label { font-size: 0.7rem; color: var(--text-muted); margin-bottom: 5px; }
+        .mini-stat-value { font-size: 1.2rem; font-weight: 700; font-family: var(--font-mono); }
+
+        /* --- CENTER COLUMN: LIVE CALL --- */
+        .visualizer-container {
+            height: 180px;
+            background: #000;
+            position: relative;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .wave-canvas { width: 100%; height: 100%; }
+
+        .interruption-alert {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(255, 62, 62, 0.2);
+            border: 1px solid var(--danger);
+            color: var(--danger);
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            display: none; /* Toggled via JS */
+            animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+        }
+
+        .transcript-container {
+            flex: 1;
+            padding: 1.5rem;
+            overflow-y: auto;
+            background: radial-gradient(circle at center, #0f1a30 0%, #0a1122 100%);
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+        }
+
+        .message {
+            max-width: 80%;
+            padding: 1rem;
+            border-radius: 12px;
+            position: relative;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .message.ai {
+            align-self: flex-start;
+            background: rgba(0, 242, 255, 0.05);
+            border: 1px solid var(--primary-dim);
+            border-left: 3px solid var(--primary);
+        }
+
+        .message.user {
+            align-self: flex-end;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border);
+            border-right: 3px solid var(--warning);
+        }
+
+        .msg-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.7rem;
+            margin-bottom: 6px;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+        }
+
+        .latency-tag {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 2px 6px;
+            border-radius: 4px;
+        }
+        
+        .latency-tag.fast { color: var(--success); }
+        .latency-tag.slow { color: var(--warning); }
+
+        .logic-flow {
+            height: 100px;
+            background: var(--bg-panel-light);
+            border-top: 1px solid var(--border);
+            padding: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 1rem;
+        }
+
+        .flow-node {
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            padding: 0.5rem 1rem;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            transition: all 0.3s;
+        }
+
+        .flow-node.active {
+            border-color: var(--primary);
+            color: var(--primary);
+            box-shadow: 0 0 10px var(--primary-dim);
+        }
+
+        .flow-arrow { color: var(--text-muted); font-size: 0.8rem; }
+
+        /* --- RIGHT COLUMN: ANALYTICS --- */
+        .gauge-container {
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .gauge-label {
+            margin-top: -20px;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-main);
+        }
+        .gauge-sub { font-size: 0.8rem; color: var(--text-muted); margin-top: 5px; }
+
+        .lead-table-container {
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .lead-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8rem;
+        }
+
+        .lead-table th {
+            text-align: left;
+            padding: 0.75rem 1rem;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border);
+            background: rgba(0,0,0,0.2);
+            position: sticky;
+            top: 0;
+        }
+
+        .lead-table td {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid rgba(255,255,255,0.03);
+        }
+
+        .status-badge {
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.7rem;
+            font-weight: 600;
+        }
+
+        .status-success { background: rgba(0, 255, 157, 0.15); color: var(--success); }
+        .status-pending { background: rgba(255, 184, 0, 0.15); color: var(--warning); }
+        .status-rejected { background: rgba(255, 62, 62, 0.15); color: var(--danger); }
+
+        /* --- ANIMATIONS --- */
+        @keyframes pulse-green {
+            0% { box-shadow: 0 0 0 0 rgba(0, 255, 157, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(0, 255, 157, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 255, 157, 0); }
+        }
+
+        @keyframes pulse-width {
+            0% { width: 95%; }
+            50% { width: 98%; }
+            100% { width: 95%; }
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-51%, 0, 0); }
+            20%, 80% { transform: translate3d(-49%, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-52%, 0, 0); }
+            40%, 60% { transform: translate3d(-48%, 0, 0); }
+        }
+
+    </style>
+</head>
+<body>
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+        <div class="logo">
+            <i class="fa-solid fa-bolt"></i> NovaVoice
+        </div>
+        
+        <nav>
+            <a href="#" class="nav-item active"><i class="fa-solid fa-chart-line"></i> Mission Control</a>
+            <a href="#" class="nav-item"><i class="fa-solid fa-users"></i> Lead Manager</a>
+            <a href="#" class="nav-item"><i class="fa-solid fa-layer-group"></i> Campaigns</a>
+            <a href="#" class="nav-item"><i class="fa-solid fa-shield-halved"></i> Compliance</a>
+            <a href="#" class="nav-item"><i class="fa-solid fa-sliders"></i> Config</a>
+        </nav>
+
+        <div class="system-status">
+            <div class="status-row">
+                <span class="text-muted">System Resilience</span>
+                <span class="text-success mono">100%</span>
+            </div>
+            <div class="status-indicator">
+                <div class="status-bar"></div>
+            </div>
+            <div class="status-row" style="margin-top: 10px;">
+                <span class="text-muted">GPU Load (T4)</span>
+                <span class="text-cyan mono">42%</span>
+            </div>
+            <div class="status-row">
+                <span class="text-muted">Groq API Latency</span>
+                <span class="text-success mono">240ms</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN CONTENT -->
+    <div class="main-content">
+        <!-- HEADER -->
+        <header>
+            <div class="flex items-center gap-4">
+                <div class="campaign-selector">
+                    <span class="text-muted" style="font-size: 0.8rem;">Active Campaign:</span>
+                    <span style="font-weight: 600;">Q3 Outreach - Plumbers</span>
+                    <i class="fa-solid fa-chevron-down text-muted" style="font-size: 0.8rem;"></i>
+                </div>
+                <div class="live-badge">
+                    <div class="pulse-dot"></div>
+                    DIALING LIVE
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <button style="background:none; border:none; color:var(--text-muted); cursor:pointer;"><i class="fa-regular fa-bell"></i></button>
+                <div class="flex items-center gap-2">
+                    <div style="text-align: right;">
+                        <div style="font-size: 0.85rem; font-weight: 600;">Admin User</div>
+                        <div style="font-size: 0.7rem; color: var(--primary);">Super Admin</div>
+                    </div>
+                    <div style="width: 35px; height: 35px; background: var(--bg-panel-light); border-radius: 50%; border: 1px solid var(--border); display:flex; align-items:center; justify-content:center;">
+                        <i class="fa-solid fa-user"></i>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- DASHBOARD GRID -->
+        <div class="dashboard-grid">
+            
+            <!-- LEFT PANEL: METRICS & COMPLIANCE -->
+            <div class="flex-col gap-4">
+                <!-- Compliance Guard -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <span><i class="fa-solid fa-shield-virus text-success"></i> Compliance Guard</span>
+                        <span class="text-muted" style="font-size: 0.7rem;">ACTIVE</span>
+                    </div>
+                    <div class="compliance-card">
+                        <i class="fa-solid fa-shield-check shield-icon"></i>
+                        <h3 style="margin:0; color:white;">UK Regulations</h3>
+                        <p style="margin:5px 0 0 0; font-size: 0.8rem; color: var(--text-muted);">Real-time database enforcement</p>
+                        
+                        <ul class="compliance-list">
+                            <li><i class="fa-solid fa-check-circle"></i> TPS Registry Check</li>
+                            <li><i class="fa-solid fa-check-circle"></i> Calling Hours (8am - 8pm)</li>
+                            <li><i class="fa-solid fa-check-circle"></i> Frequency Cap (3/week)</li>
+                        </ul>
+                    </div>
+                    <div style="padding: 1rem; background: rgba(0, 255, 157, 0.05); text-align: center;">
+                        <span class="text-success" style="font-size: 0.8rem;"><i class="fa-solid fa-lock"></i> Brand Safety Protocol On</span>
+                    </div>
+                </div>
+
+                <!-- Funnel Metrics -->
+                <div class="panel" style="flex:1;">
+                    <div class="panel-header">Campaign Progress</div>
+                    <div class="stat-grid">
+                        <div class="mini-stat">
+                            <div class="mini-stat-label">Dialed</div>
+                            <div class="mini-stat-value">842</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="mini-stat-label">Connected</div>
+                            <div class="mini-stat-value text-cyan">312</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="mini-stat-label">Avg. Duration</div>
+                            <div class="mini-stat-value">2m 14s</div>
+                        </div>
+                        <div class="mini-stat">
+                            <div class="mini-stat-label">Cost / Lead</div>
+                            <div class="mini-stat-value text-success">$1.85</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- CENTER PANEL: LIVE CALL -->
+            <div class="panel">
+                <div class="panel-header">
+                    <span><i class="fa-solid fa-satellite-dish text-primary"></i> Neural Visualizer - Live Stream</span>
+                    <span class="mono text-muted" style="font-size: 0.75rem;">SID: CA82...91b</span>
+                </div>
+                
+                <!-- Audio Viz -->
+                <div class="visualizer-container">
+                    <div class="interruption-alert" id="interruptAlert">
+                        <i class="fa-solid fa-hand"></i> INTERRUPTION DETECTED - YIELDING
+                    </div>
+                    <canvas id="waveformCanvas" class="wave-canvas"></canvas>
+                    <!-- Overlay Text -->
+                    <div style="position: absolute; bottom: 10px; left: 10px; font-size: 0.7rem; color: var(--primary);">AI (Isaac)</div>
+                    <div style="position: absolute; bottom: 10px; right: 10px; font-size: 0.7rem; color: var(--warning);">Customer</div>
+                </div>
+
+                <!-- Chat Stream -->
+                <div class="transcript-container" id="transcriptContainer">
+                    <!-- Javascript will populate this -->
+                </div>
+
+                <!-- Logic Flow -->
+                <div class="logic-flow">
+                    <div class="flow-node active" id="node-greeting">Greeting</div>
+                    <div class="flow-arrow"><i class="fa-solid fa-arrow-right"></i></div>
+                    <div class="flow-node" id="node-qualify">Qualify</div>
+                    <div class="flow-arrow"><i class="fa-solid fa-arrow-right"></i></div>
+                    <div class="flow-node" id="node-objection">Obj. Handle</div>
+                    <div class="flow-arrow"><i class="fa-solid fa-arrow-right"></i></div>
+                    <div class="flow-node" id="node-close">Closing</div>
+                </div>
+            </div>
+
+            <!-- RIGHT PANEL: ANALYTICS -->
+            <div class="panel">
+                <div class="panel-header">Performance & ROI</div>
+                
+                <!-- Score -->
+                <div class="gauge-container">
+                    <div style="width: 150px; height: 75px; position: relative; overflow: hidden;">
+                        <div style="width: 150px; height: 150px; background: #1f2d4d; border-radius: 50%; position: absolute; top:0; left:0;"></div>
+                        <div style="width: 150px; height: 150px; background: conic-gradient(from 180deg, var(--primary) 0deg, var(--primary) 170deg, transparent 170deg); border-radius: 50%; position: absolute; top:0; left:0; mask-image: radial-gradient(transparent 55%, black 56%); -webkit-mask-image: radial-gradient(transparent 55%, black 56%);"></div>
+                    </div>
+                    <div class="gauge-label">98%</div>
+                    <div class="gauge-sub">Human-Likeness Score</div>
+                </div>
+
+                <!-- Lead Table -->
+                <div class="lead-table-container">
+                    <table class="lead-table">
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Business</th>
+                                <th>Outcome</th>
+                            </tr>
+                        </thead>
+                        <tbody id="leadTableBody">
+                            <tr>
+                                <td class="mono text-muted">10:42</td>
+                                <td>Bob's Garage</td>
+                                <td><span class="status-badge status-success">Appt. Booked</span></td>
+                            </tr>
+                            <tr>
+                                <td class="mono text-muted">10:38</td>
+                                <td>Elite Tattoos</td>
+                                <td><span class="status-badge status-pending">Callback</span></td>
+                            </tr>
+                            <tr>
+                                <td class="mono text-muted">10:35</td>
+                                <td>Kwik Fix</td>
+                                <td><span class="status-badge status-rejected">No Interest</span></td>
+                            </tr>
+                            <tr>
+                                <td class="mono text-muted">10:31</td>
+                                <td>PlumbRight</td>
+                                <td><span class="status-badge status-success">Appt. Booked</span></td>
+                            </tr>
+                            <tr>
+                                <td class="mono text-muted">10:25</td>
+                                <td>City Heat</td>
+                                <td><span class="status-badge status-pending">Callback</span></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+<script>
+    // --- AUDIO VISUALIZER MOCKUP ---
+    const canvas = document.getElementById('waveformCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    // Resize handling
+    function resizeCanvas() {
+        canvas.width = canvas.parentElement.clientWidth;
+        canvas.height = canvas.parentElement.clientHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    let aiTalking = true;
+    let customerTalking = false;
+    let time = 0;
+
+    function drawWave() {
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        
+        const centerY = canvas.height / 2;
+        
+        // AI Wave (Left/Cyan)
+        ctx.beginPath();
+        ctx.moveTo(0, centerY);
+        for(let i = 0; i < canvas.width/2; i++) {
+            const amplitude = aiTalking ? Math.random() * 50 : 2;
+            const y = centerY + Math.sin(i * 0.05 + time) * amplitude * Math.sin(i * 0.01);
+            ctx.lineTo(i, y);
+        }
+        ctx.strokeStyle = '#00f2ff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Customer Wave (Right/Orange)
+        ctx.beginPath();
+        ctx.moveTo(canvas.width/2, centerY);
+        for(let i = canvas.width/2; i < canvas.width; i++) {
+            const amplitude = customerTalking ? Math.random() * 60 : 2;
+            // Spikier wave for customer
+            const y = centerY + (Math.random() - 0.5) * amplitude; 
+            ctx.lineTo(i, y);
+        }
+        ctx.strokeStyle = '#ffb800';
+        ctx.stroke();
+
+        time += 0.2;
+        requestAnimationFrame(drawWave);
+    }
+    drawWave();
+
+    // --- CONVERSATION SIMULATION ---
+    const transcriptContainer = document.getElementById('transcriptContainer');
+    const interruptAlert = document.getElementById('interruptAlert');
+    const flowNodes = ['node-greeting', 'node-qualify', 'node-objection', 'node-close'];
+
+    const conversationScript = [
+        { role: 'ai', text: "Hi, this is Isaac from Proactiv. I'm calling because we've helped businesses in your area reduce overheads by 20%.", latency: '0.8s', delay: 1000, state: 0 },
+        { role: 'user', text: "Sorry, I'm actually about to walk into a meeting right now.", latency: null, delay: 4000, state: 1, interrupt: true },
+        { role: 'ai', text: "No problem at all. I respect your time completely.", latency: '0.4s', delay: 2000, state: 2 },
+        { role: 'ai', text: "When would be a better time for a quick 30-second chat? Tomorrow morning?", latency: '1.1s', delay: 3500, state: 3 },
+        { role: 'user', text: "Yeah, try me at 10am.", latency: null, delay: 3000, state: 3 },
+        { role: 'ai', text: "Perfect. I've locked that in. Speak then!", latency: '0.9s', delay: 2000, state: 3 }
+    ];
+
+    let scriptIndex = 0;
+
+    function addMessage(msg) {
+        const div = document.createElement('div');
+        div.className = `message ${msg.role}`;
+        
+        let metaHtml = '';
+        if(msg.role === 'ai') {
+            metaHtml = `
+                <div class="msg-meta">
+                    <span>AI (Isaac)</span>
+                    <span class="latency-tag fast">Reflex: ${msg.latency}</span>
+                </div>`;
+        } else {
+            metaHtml = `
+                <div class="msg-meta">
+                    <span>Customer</span>
+                </div>`;
+        }
+
+        div.innerHTML = `${metaHtml}${msg.text}`;
+        transcriptContainer.appendChild(div);
+        transcriptContainer.scrollTop = transcriptContainer.scrollHeight;
+
+        // Logic Flow update
+        document.querySelectorAll('.flow-node').forEach(n => n.classList.remove('active'));
+        if(flowNodes[msg.state]) {
+            document.getElementById(flowNodes[msg.state]).classList.add('active');
+        }
+
+        // Visualize who is talking
+        if (msg.role === 'ai') {
+            aiTalking = true;
+            customerTalking = false;
+        } else {
+            aiTalking = false;
+            customerTalking = true;
+        }
+
+        // Simulate Interruption Handling Logic
+        if (msg.interrupt) {
+            // Flash warning
+            interruptAlert.style.display = 'block';
+            aiTalking = false; // AI shuts up immediately
+            setTimeout(() => {
+                interruptAlert.style.display = 'none';
+            }, 1500);
+        }
+    }
+
+    function runSimulation() {
+        if (scriptIndex >= conversationScript.length) {
+            // Reset for loop effect
+            setTimeout(() => {
+                transcriptContainer.innerHTML = '';
+                scriptIndex = 0;
+                runSimulation();
+            }, 5000);
+            return;
+        }
+
+        const msg = conversationScript[scriptIndex];
+        
+        setTimeout(() => {
+            addMessage(msg);
+            scriptIndex++;
+            runSimulation();
+        }, msg.delay);
+    }
+
+    // Start simulation after a brief pause
+    setTimeout(runSimulation, 1000);
+
+    // --- LEAD TABLE LIVE UPDATE SIMULATION ---
+    const outcomes = [
+        { business: 'Sparky Electric', status: 'Appt. Booked', type: 'status-success' },
+        { business: 'Green Thumb Landscaping', status: 'Callback', type: 'status-pending' },
+        { business: 'Fix-It Auto', status: 'No Interest', type: 'status-rejected' }
+    ];
+
+    setInterval(() => {
+        const tbody = document.getElementById('leadTableBody');
+        const randomOutcome = outcomes[Math.floor(Math.random() * outcomes.length)];
+        const now = new Date();
+        const timeString = now.getHours() + ':' + String(now.getMinutes()).padStart(2, '0');
+
+        const row = document.createElement('tr');
+        row.innerHTML = `
+            <td class="mono text-muted">${timeString}</td>
+            <td>${randomOutcome.business}</td>
+            <td><span class="status-badge ${randomOutcome.type}">${randomOutcome.status}</span></td>
+        `;
+        
+        row.style.animation = "slideIn 0.5s ease-out";
+        tbody.insertBefore(row, tbody.firstChild);
+
+        if(tbody.children.length > 8) {
+            tbody.removeChild(tbody.lastChild);
+        }
+    }, 5000);
+
+</script>
+</body>
+</html>
